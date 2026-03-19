@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Comparator — Delta</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0d0f14;
+  --surface: #13161e;
+  --surface2: #1a1e28;
+  --border: #252a38;
+  --border2: #2e3448;
+  --accent: #4f8ef7;
+  --accent2: #7b61ff;
+  --success: #22c978;
+  --warning: #f0a832;
+  --danger: #f05252;
+  --text: #e8eaf2;
+  --text2: #8b90a8;
+  --text3: #555b74;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+/* --- HEADER --- */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 1.1rem 2rem; border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  position: sticky; top: 0; z-index: 100;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon {
+  width: 32px; height: 32px; background: var(--accent);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 14px; font-weight: 700; color: #fff;
+}
+.logo-text { font-family: var(--mono); font-size: 1rem; font-weight: 700; letter-spacing: -0.5px; }
+.logo-sub { font-size: 0.72rem; color: var(--text2); margin-left: 4px; }
+.header-badge {
+  font-size: 0.72rem; padding: 3px 10px; border-radius: 20px;
+  background: rgba(79,142,247,0.12); color: var(--accent);
+  border: 1px solid rgba(79,142,247,0.25); font-family: var(--mono);
+}
+
+/* --- MAIN LAYOUT --- */
+.container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+
+/* --- UPLOAD ZONE --- */
+.upload-section {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-bottom: 1.5rem;
+}
+.upload-card {
+  border: 1.5px dashed var(--border2); border-radius: 14px;
+  padding: 1.5rem; background: var(--surface);
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer; position: relative;
+}
+.upload-card:hover, .upload-card.drag-over {
+  border-color: var(--accent); background: rgba(79,142,247,0.04);
+}
+.upload-card.loaded { border-style: solid; border-color: var(--success); }
+.upload-label { font-size: 0.78rem; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.6rem; display: flex; align-items: center; gap: 6px; }
+.upload-label .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.upload-label .dot.b { background: var(--accent2); }
+.drop-area {
+  min-height: 90px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 8px;
+}
+.drop-icon { font-size: 1.6rem; opacity: 0.4; }
+.drop-text { font-size: 0.82rem; color: var(--text2); text-align: center; }
+.drop-text strong { color: var(--accent); }
+.drop-text.b strong { color: var(--accent2); }
+.file-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-preview {
+  background: var(--surface2); border-radius: 8px; padding: 0.7rem 1rem;
+  font-family: var(--mono); font-size: 0.75rem; color: var(--text);
+  max-height: 120px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+  display: none;
+}
+.file-name {
+  font-size: 0.78rem; color: var(--success); font-family: var(--mono);
+  margin-bottom: 6px; display: none;
+}
+
+/* --- CONTROLS --- */
+.controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 1.5rem;
+}
+.btn-compare {
+  padding: 0.65rem 2rem; border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  color: #fff; border: none; font-family: var(--sans); font-size: 0.9rem;
+  font-weight: 600; cursor: pointer; transition: opacity 0.2s, transform 0.1s;
+  letter-spacing: 0.01em;
+}
+.btn-compare:hover { opacity: 0.9; }
+.btn-compare:active { transform: scale(0.98); }
+.btn-compare:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-reset {
+  padding: 0.65rem 1.2rem; border-radius: 10px;
+  background: transparent; color: var(--text2); border: 1px solid var(--border2);
+  font-family: var(--sans); font-size: 0.88rem; cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.btn-reset:hover { background: var(--surface2); color: var(--text); }
+
+/* --- STATS CARDS --- */
+.stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 1.5rem; }
+.stat-card {
+  flex: 1; min-width: 110px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 0.9rem 1.2rem;
+}
+.stat-card .val { font-size: 1.8rem; font-weight: 600; font-family: var(--mono); }
+.stat-card .lbl { font-size: 0.74rem; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+.val-total { color: var(--text); }
+.val-same { color: var(--success); }
+.val-diff { color: var(--warning); }
+.val-missing { color: var(--danger); }
+
+/* --- FILTER & SEARCH --- */
+.filter-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 1rem;
+}
+.filter-bar input {
+  flex: 1; min-width: 200px; background: var(--surface); border: 1px solid var(--border2);
+  border-radius: 9px; padding: 0.55rem 1rem; color: var(--text);
+  font-family: var(--sans); font-size: 0.88rem; outline: none;
+  transition: border-color 0.2s;
+}
+.filter-bar input:focus { border-color: var(--accent); }
+.filter-bar input::placeholder { color: var(--text3); }
+.filter-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.fbtn {
+  padding: 0.45rem 1rem; border-radius: 8px; border: 1px solid var(--border2);
+  background: transparent; color: var(--text2); font-size: 0.8rem;
+  cursor: pointer; font-family: var(--sans); transition: all 0.15s;
+}
+.fbtn:hover { border-color: var(--border); color: var(--text); }
+.fbtn.active-all { background: rgba(79,142,247,0.15); color: var(--accent); border-color: rgba(79,142,247,0.35); }
+.fbtn.active-same { background: rgba(34,201,120,0.12); color: var(--success); border-color: rgba(34,201,120,0.3); }
+.fbtn.active-diff { background: rgba(240,168,50,0.12); color: var(--warning); border-color: rgba(240,168,50,0.3); }
+.fbtn.active-missing { background: rgba(240,82,82,0.12); color: var(--danger); border-color: rgba(240,82,82,0.3); }
+.export-btn {
+  margin-left: auto; padding: 0.45rem 1rem; border-radius: 8px;
+  background: var(--surface2); border: 1px solid var(--border2); color: var(--text2);
+  font-size: 0.8rem; cursor: pointer; font-family: var(--sans);
+  transition: all 0.15s;
+}
+.export-btn:hover { color: var(--text); border-color: var(--border); }
+
+/* --- TABLE --- */
+.table-wrap {
+  border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+  overflow-x: auto;
+}
+table { width: 100%; border-collapse: collapse; font-size: 0.83rem; table-layout: fixed; }
+col.c1 { width: 28%; }
+col.c2 { width: 36%; }
+col.c3 { width: 36%; }
+thead tr { background: var(--surface2); }
+th {
+  padding: 0.75rem 1rem; text-align: left;
+  font-size: 0.74rem; font-weight: 600; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.07em;
+  border-bottom: 1px solid var(--border);
+}
+th .th-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+td {
+  padding: 0.6rem 1rem; vertical-align: middle;
+  border-bottom: 1px solid var(--border); word-break: break-word;
+  transition: background 0.1s;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,0.02); }
+
+.field-name { font-family: var(--mono); font-size: 0.78rem; color: var(--text); }
+.badge {
+  display: inline-block; font-size: 0.65rem; padding: 2px 7px; border-radius: 20px;
+  font-weight: 700; margin-left: 6px; vertical-align: middle; letter-spacing: 0.04em;
+  font-family: var(--mono);
+}
+.badge-diff { background: rgba(240,168,50,0.15); color: var(--warning); }
+.badge-miss { background: rgba(240,82,82,0.15); color: var(--danger); }
+.badge-same { background: rgba(34,201,120,0.12); color: var(--success); }
+
+tr.row-diff td:nth-child(2) { background: rgba(240,168,50,0.06); }
+tr.row-diff td:nth-child(3) { background: rgba(79,142,247,0.06); }
+tr.row-missing td.missing-cell { background: rgba(240,82,82,0.07); color: var(--danger); font-style: italic; font-family: var(--mono); font-size: 0.75rem; }
+tr.row-same td:nth-child(2), tr.row-same td:nth-child(3) { color: var(--text2); font-family: var(--mono); font-size: 0.78rem; }
+tr.row-diff td:nth-child(2), tr.row-diff td:nth-child(3) { font-family: var(--mono); font-size: 0.78rem; color: var(--text); }
+
+.empty-state {
+  text-align: center; padding: 3rem 1rem; color: var(--text2);
+}
+.empty-icon { font-size: 2.5rem; margin-bottom: 0.8rem; opacity: 0.3; }
+.empty-text { font-size: 0.9rem; }
+
+/* --- WELCOME SCREEN --- */
+#welcome {
+  text-align: center; padding: 3rem 1rem; display: block;
+}
+.welcome-title {
+  font-size: 2.2rem; font-family: var(--mono); font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 0.6rem;
+}
+.welcome-sub { color: var(--text2); font-size: 1rem; max-width: 480px; margin: 0 auto 2.5rem; line-height: 1.6; }
+.how-steps { display: flex; justify-content: center; gap: 2rem; flex-wrap: wrap; margin-bottom: 2.5rem; }
+.step {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  max-width: 130px;
+}
+.step-num {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: rgba(79,142,247,0.12); border: 1px solid rgba(79,142,247,0.3);
+  color: var(--accent); font-family: var(--mono); font-size: 0.85rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+.step-text { font-size: 0.78rem; color: var(--text2); text-align: center; line-height: 1.5; }
+
+/* --- RESULTS SECTION --- */
+#results { display: none; }
+
+/* --- DIFF INLINE HIGHLIGHT --- */
+.diff-val { position: relative; }
+.diff-val.changed::after {
+  content: ''; position: absolute; bottom: -2px; left: 0; right: 0;
+  height: 1.5px; background: currentColor; opacity: 0.4;
+}
+
+/* scroll */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+@media (max-width: 700px) {
+  .upload-section { grid-template-columns: 1fr; }
+  .container { padding: 1rem; }
+  .how-steps { gap: 1rem; }
+  col.c1 { width: 35%; }
+  col.c2, col.c3 { width: 32.5%; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">∆</div>
+    <div>
+      <span class="logo-text">JSON Delta</span>
+      <span class="logo-sub">Comparateur</span>
+    </div>
+  </div>
+  <span class="header-badge">v1.0</span>
+</header>
+
+<div class="container">
+
+  <!-- WELCOME -->
+  <div id="welcome">
+    <div class="welcome-title">Comparez vos JSON</div>
+    <p class="welcome-sub">Chargez deux fichiers JSON ou collez votre contenu pour visualiser instantanément toutes les différences champ par champ.</p>
+    <div class="how-steps">
+      <div class="step"><div class="step-num">1</div><div class="step-text">Chargez ou collez le fichier A</div></div>
+      <div class="step"><div class="step-num">2</div><div class="step-text">Chargez ou collez le fichier B</div></div>
+      <div class="step"><div class="step-num">3</div><div class="step-text">Cliquez sur Comparer</div></div>
+      <div class="step"><div class="step-num">4</div><div class="step-text">Explorez et exportez les résultats</div></div>
+    </div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div class="upload-section">
+    <!-- FILE A -->
+    <div class="upload-card" id="cardA" ondragover="dragOver(event,'A')" ondragleave="dragLeave('A')" ondrop="dropFile(event,'A')">
+      <div class="upload-label"><span class="dot"></span> Fichier A</div>
+      <div class="file-name" id="nameA"></div>
+      <div class="drop-area" id="dropA">
+        <div class="drop-icon">📄</div>
+        <div class="drop-text">
+          <strong>Cliquez</strong> ou glissez un fichier JSON<br>
+          <span style="font-size:0.75rem;color:var(--text3);margin-top:4px;display:block">ou collez du JSON ci-dessous</span>
+        </div>
+      </div>
+      <textarea id="textA" placeholder='{"key": "value", ...}' oninput="onTextInput('A')"
+        style="width:100%;min-height:90px;margin-top:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:0.6rem 0.8rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;resize:vertical;outline:none;display:block;"></textarea>
+      <input type="file" class="file-input" accept=".json,.txt" onchange="loadFile(event,'A')">
+    </div>
+    <!-- FILE B -->
+    <div class="upload-card" id="cardB" ondragover="dragOver(event,'B')" ondragleave="dragLeave('B')" ondrop="dropFile(event,'B')">
+      <div class="upload-label"><span class="dot b"></span> Fichier B</div>
+      <div class="file-name" id="nameB"></div>
+      <div class="drop-area" id="dropB">
+        <div class="drop-icon">📄</div>
+        <div class="drop-text drop-text b">
+          <strong>Cliquez</strong> ou glissez un fichier JSON<br>
+          <span style="font-size:0.75rem;color:var(--text3);margin-top:4px;display:block">ou collez du JSON ci-dessous</span>
+        </div>
+      </div>
+      <textarea id="textB" placeholder='{"key": "value", ...}' oninput="onTextInput('B')"
+        style="width:100%;min-height:90px;margin-top:10px;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:0.6rem 0.8rem;color:var(--text);font-family:var(--mono);font-size:0.75rem;resize:vertical;outline:none;display:block;"></textarea>
+      <input type="file" class="file-input" accept=".json,.txt" onchange="loadFile(event,'B')">
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="btn-compare" id="btnCompare" onclick="compare()">⚡ Comparer</button>
+    <button class="btn-reset" onclick="resetAll()">✕ Réinitialiser</button>
+    <span id="errMsg" style="color:var(--danger);font-size:0.82rem;"></span>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results">
+    <!-- Stats -->
+    <div class="stats" id="statsRow"></div>
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="🔍  Rechercher un champ ou une valeur..." oninput="renderTable()">
+      <div class="filter-btns">
+        <button class="fbtn active-all" id="fbAll" onclick="setFilter('all')">Tous</button>
+        <button class="fbtn" id="fbDiff" onclick="setFilter('diff')">Différents</button>
+        <button class="fbtn" id="fbMissing" onclick="setFilter('missing')">Manquants</button>
+        <button class="fbtn" id="fbSame" onclick="setFilter('same')">Identiques</button>
+      </div>
+      <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+      <button class="export-btn" onclick="exportJSON()">⬇ Export JSON</button>
+    </div>
+    <!-- Table -->
+    <div class="table-wrap">
+      <table>
+        <colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>
+        <thead>
+          <tr>
+            <th>Champ</th>
+            <th><span class="th-dot" style="background:var(--accent)"></span>Fichier A</th>
+            <th><span class="th-dot" style="background:var(--accent2)"></span>Fichier B</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let dataA = null, dataB = null, currentFilter = 'all', allDiffs = [];
+
+function loadFile(evt, side) {
+  const file = evt.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('text' + side).value = e.target.result;
+    document.getElementById('name' + side).textContent = '📎 ' + file.name;
+    document.getElementById('name' + side).style.display = 'block';
+    document.getElementById('card' + side).classList.add('loaded');
+    onTextInput(side);
+  };
+  reader.readAsText(file);
+  evt.target.value = '';
+}
+
+function onTextInput(side) {
+  const val = document.getElementById('text' + side).value.trim();
+  document.getElementById('card' + side).classList.toggle('loaded', val.length > 0);
+}
+
+function dragOver(e, side) { e.preventDefault(); document.getElementById('card' + side).classList.add('drag-over'); }
+function dragLeave(side) { document.getElementById('card' + side).classList.remove('drag-over'); }
+function dropFile(e, side) {
+  e.preventDefault(); dragLeave(side);
+  const file = e.dataTransfer.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    document.getElementById('text' + side).value = ev.target.result;
+    document.getElementById('name' + side).textContent = '📎 ' + file.name;
+    document.getElementById('name' + side).style.display = 'block';
+    document.getElementById('card' + side).classList.add('loaded');
+  };
+  reader.readAsText(file);
+}
+
+function flattenJSON(obj, prefix) {
+  prefix = prefix || '';
+  const result = {};
+  for (const k in obj) {
+    const val = obj[k];
+    const key = prefix ? prefix + '.' + k : k;
+    if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+      Object.assign(result, flattenJSON(val, key));
+    } else {
+      result[key] = val === null ? 'null' : String(val);
+    }
+  }
+  return result;
+}
+
+function parseInput(text) {
+  text = text.trim();
+  const json = JSON.parse(text);
+  // If top-level has one key and its value is object, flatten from that key
+  const keys = Object.keys(json);
+  if (keys.length === 1 && typeof json[keys[0]] === 'object' && !Array.isArray(json[keys[0]])) {
+    return flattenJSON(json[keys[0]]);
+  }
+  return flattenJSON(json);
+}
+
+function compare() {
+  const tA = document.getElementById('textA').value.trim();
+  const tB = document.getElementById('textB').value.trim();
+  const err = document.getElementById('errMsg');
+  err.textContent = '';
+  if (!tA || !tB) { err.textContent = 'Veuillez renseigner les deux fichiers.'; return; }
+  try { dataA = parseInput(tA); } catch(e) { err.textContent = 'Fichier A : JSON invalide — ' + e.message; return; }
+  try { dataB = parseInput(tB); } catch(e) { err.textContent = 'Fichier B : JSON invalide — ' + e.message; return; }
+
+  const allKeys = [...new Set([...Object.keys(dataA), ...Object.keys(dataB)])];
+  allDiffs = allKeys.map(k => {
+    const inA = k in dataA, inB = k in dataB;
+    let type;
+    if (!inA) type = 'missing-a';
+    else if (!inB) type = 'missing-b';
+    else if (dataA[k] === dataB[k]) type = 'same';
+    else type = 'diff';
+    return { key: k, a: inA ? dataA[k] : null, b: inB ? dataB[k] : null, type };
+  });
+
+  document.getElementById('welcome').style.display = 'none';
+  document.getElementById('results').style.display = 'block';
+  currentFilter = 'all';
+  updateFilterBtns();
+  renderStats();
+  renderTable();
+}
+
+function renderStats() {
+  const total = allDiffs.length;
+  const same = allDiffs.filter(d => d.type === 'same').length;
+  const diff = allDiffs.filter(d => d.type === 'diff').length;
+  const miss = allDiffs.filter(d => d.type === 'missing-a' || d.type === 'missing-b').length;
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card"><div class="val val-total">${total}</div><div class="lbl">Total champs</div></div>
+    <div class="stat-card"><div class="val val-same">${same}</div><div class="lbl">Identiques</div></div>
+    <div class="stat-card"><div class="val val-diff">${diff}</div><div class="lbl">Différents</div></div>
+    <div class="stat-card"><div class="val val-missing">${miss}</div><div class="lbl">Manquants</div></div>
+    <div class="stat-card"><div class="val" style="color:var(--accent)">${total > 0 ? Math.round((same/total)*100) : 0}%</div><div class="lbl">Similarité</div></div>
+  `;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  updateFilterBtns();
+  renderTable();
+}
+
+function updateFilterBtns() {
+  ['all','diff','missing','same'].forEach(f => {
+    const btn = document.getElementById('fb' + f.charAt(0).toUpperCase() + f.slice(1));
+    if(btn) btn.className = 'fbtn' + (currentFilter === f ? ' active-' + f : '');
+  });
+}
+
+function esc(s) {
+  if (s === null) return '<em style="color:var(--danger);font-style:italic">— absent —</em>';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  let rows = '';
+  let shown = 0;
+
+  let filtered = allDiffs.filter(d => {
+    if (currentFilter === 'diff' && d.type !== 'diff') return false;
+    if (currentFilter === 'missing' && d.type !== 'missing-a' && d.type !== 'missing-b') return false;
+    if (currentFilter === 'same' && d.type !== 'same') return false;
+    if (q) {
+      const haystack = (d.key + (d.a||'') + (d.b||'')).toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    document.getElementById('tableBody').innerHTML = `<tr><td colspan="3"><div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">Aucun résultat trouvé</div></div></td></tr>`;
+    return;
+  }
+
+  filtered.forEach(d => {
+    let rowCls = '', badgeHtml = '', vA = '', vB = '';
+    if (d.type === 'diff') {
+      rowCls = 'row-diff';
+      badgeHtml = '<span class="badge badge-diff">DIFF</span>';
+      vA = esc(d.a); vB = esc(d.b);
+    } else if (d.type === 'missing-a') {
+      rowCls = 'row-missing';
+      badgeHtml = '<span class="badge badge-miss">ABSENT A</span>';
+      vA = '<em style="color:var(--danger);font-style:italic;font-size:0.75rem;font-family:var(--mono)">— absent —</em>';
+      vB = `<span style="font-family:var(--mono);font-size:0.78rem">${esc(d.b)}</span>`;
+    } else if (d.type === 'missing-b') {
+      rowCls = 'row-missing';
+      badgeHtml = '<span class="badge badge-miss">ABSENT B</span>';
+      vA = `<span style="font-family:var(--mono);font-size:0.78rem">${esc(d.a)}</span>`;
+      vB = '<em style="color:var(--danger);font-style:italic;font-size:0.75rem;font-family:var(--mono)">— absent —</em>';
+    } else {
+      rowCls = 'row-same';
+      badgeHtml = '<span class="badge badge-same">OK</span>';
+      vA = esc(d.a); vB = esc(d.b);
+    }
+    rows += `<tr class="${rowCls}">
+      <td><span class="field-name">${esc(d.key)}</span>${badgeHtml}</td>
+      <td>${vA}</td>
+      <td>${vB}</td>
+    </tr>`;
+  });
+
+  document.getElementById('tableBody').innerHTML = rows;
+}
+
+function resetAll() {
+  dataA = dataB = null; allDiffs = [];
+  document.getElementById('textA').value = '';
+  document.getElementById('textB').value = '';
+  document.getElementById('nameA').style.display = 'none';
+  document.getElementById('nameB').style.display = 'none';
+  document.getElementById('cardA').classList.remove('loaded','drag-over');
+  document.getElementById('cardB').classList.remove('loaded','drag-over');
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('welcome').style.display = 'block';
+  document.getElementById('errMsg').textContent = '';
+  document.getElementById('searchInput').value = '';
+}
+
+function exportCSV() {
+  if (!allDiffs.length) return;
+  let csv = 'Champ,Fichier A,Fichier B,Statut\n';
+  allDiffs.forEach(d => {
+    const row = [d.key, d.a ?? '(absent)', d.b ?? '(absent)', d.type];
+    csv += row.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',') + '\n';
+  });
+  download('comparaison.csv', csv, 'text/csv');
+}
+
+function exportJSON() {
+  if (!allDiffs.length) return;
+  const out = { total: allDiffs.length, identical: allDiffs.filter(d=>d.type==='same').length, different: allDiffs.filter(d=>d.type==='diff').length, missing: allDiffs.filter(d=>d.type.startsWith('missing')).length, details: allDiffs };
+  download('comparaison.json', JSON.stringify(out, null, 2), 'application/json');
+}
+
+function download(name, content, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], {type}));
+  a.download = name; a.click();
+}
+</script>
+</body>
+</html>
